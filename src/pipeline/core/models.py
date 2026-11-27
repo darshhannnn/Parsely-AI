@@ -44,12 +44,24 @@ class ExtractedContent:
 class ParsedContent:
     """LLM-parsed and structured content"""
     document_id: str
-    structured_content: Dict[str, Any]
-    identified_sections: List[Dict[str, Any]]
-    document_summary: str
-    key_topics: List[str]
-    parsing_confidence: float
+    structured_content: Dict[str, Any] = field(default_factory=dict)
+    identified_sections: List[Dict[str, Any]] = field(default_factory=list)
+    document_summary: str = ""
+    key_topics: List[str] = field(default_factory=list)
+    parsing_confidence: float = 1.0
     parsing_timestamp: datetime = field(default_factory=datetime.now)
+    chunks: List[Any] = field(default_factory=list)
+    clauses: List['Clause'] = field(default_factory=list)
+    structured_data: Optional[Dict[str, Any]] = None
+    metadata: Optional[Any] = None
+
+    def __post_init__(self):
+        if self.structured_data is not None and not self.structured_content:
+            self.structured_content = self.structured_data
+        elif self.structured_content and self.structured_data is None:
+            self.structured_data = self.structured_content
+        if not self.identified_sections and isinstance(self.structured_content, dict):
+            self.identified_sections = self.structured_content.get("sections", [])
 
 
 @dataclass

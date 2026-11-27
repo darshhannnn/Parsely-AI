@@ -1,0 +1,213 @@
+[
+  {
+    "clause_id": "ORTHO_001",
+    "title": "Orthopedic and Knee Surgery Coverage",
+    "content": "Orthopedic surgeries including knee surgery, knee replacement, ACL reconstruction, arthroscopy, meniscus repair, and hip replacement are covered under the policy up to Rs. 200,000 per policy year. Pre-authorization is required for planned surgeries. A waiting period of 6 months applies for non-emergency orthopedic procedures.",
+    "section": "Surgical Benefits",
+    "subsection": null,
+    "clause_type": "coverage",
+    "procedures_covered": [
+      "knee surgery",
+      "hip replacement"
+    ],
+    "waiting_period": "6 months",
+    "age_limits": "18 to 65 years",
+    "amount_limits": "Rs. 200,000",
+    "document_source": "BAJHLIP23020V012223.pdf",
+    "page_number": 12,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "WAIT_001",
+    "title": "Initial and Specific Waiting Periods",
+    "content": "A general initial waiting period of 30 days applies from policy inception for all illnesses except accidental injuries. Specific procedures including cataract surgery, hernia repair, gallbladder surgery, and joint replacement have a waiting period of 6 months to 24 months depending on policy plan.",
+    "section": "Waiting Periods",
+    "subsection": null,
+    "clause_type": "waiting_period",
+    "procedures_covered": [
+      "knee surgery",
+      "hip replacement",
+      "cataract surgery",
+      "hernia repair"
+    ],
+    "waiting_period": "30 days",
+    "age_limits": null,
+    "amount_limits": null,
+    "document_source": "CHOTGDP23004V012223.pdf",
+    "page_number": 8,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "MAT_001",
+    "title": "Maternity and Childbirth Waiting Period and Coverage",
+    "content": "Maternity expenses including normal delivery, cesarean section, prenatal and postnatal care are covered up to Rs. 50,000 only after completing a mandatory waiting period of 10 months (or 24 months under standard plans) of continuous coverage. Claims filed within the first 9 months of the policy are excluded and not covered.",
+    "section": "Maternity Benefits",
+    "subsection": null,
+    "clause_type": "waiting_period",
+    "procedures_covered": [
+      "maternity"
+    ],
+    "waiting_period": "10 months",
+    "age_limits": "18 to 45 years",
+    "amount_limits": "Rs. 50,000",
+    "document_source": "EDLHLGA23009V012223.pdf",
+    "page_number": 15,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "EXCL_001",
+    "title": "Cosmetic and Plastic Surgery Exclusion",
+    "content": "Cosmetic surgery, aesthetic treatment, plastic surgery, rhinoplasty, liposuction, and beauty enhancement procedures are permanently excluded and not covered under this policy unless medically necessary due to accidental trauma or reconstructive surgery following cancer treatment.",
+    "section": "Exclusions",
+    "subsection": null,
+    "clause_type": "exclusion",
+    "procedures_covered": [
+      "cosmetic surgery"
+    ],
+    "waiting_period": null,
+    "age_limits": null,
+    "amount_limits": null,
+    "document_source": "HDFHLIP23024V072223.pdf",
+    "page_number": 22,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "EXCL_002",
+    "title": "Permanent Exclusion for Experimental and Unproven Treatments",
+    "content": "Experimental treatment, unproven therapies, investigational drugs, or procedures not recognized by the Medical Council of India are under permanent exclusion and shall not be covered under any circumstances.",
+    "section": "Permanent Exclusions",
+    "subsection": null,
+    "clause_type": "exclusion",
+    "procedures_covered": [
+      "experimental treatment"
+    ],
+    "waiting_period": null,
+    "age_limits": null,
+    "amount_limits": null,
+    "document_source": "ICIHLIP22012V012223.pdf",
+    "page_number": 24,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "SUB_001",
+    "title": "ICU and Room Rent Sub-limit",
+    "content": "Room rent is covered up to 1% of Sum Insured per day. ICU charges and intensive care unit admissions are covered with a sub-limit of Rs. 5,000 per day up to a maximum of Rs. 100,000 per hospitalization.",
+    "section": "Sub-limits and Room Rent",
+    "subsection": null,
+    "clause_type": "sub_limit",
+    "procedures_covered": [
+      "icu",
+      "emergency"
+    ],
+    "waiting_period": null,
+    "age_limits": null,
+    "amount_limits": "Rs. 5,000",
+    "document_source": "BAJHLIP23020V012223.pdf",
+    "page_number": 10,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "COPAY_001",
+    "title": "Cataract Surgery Coverage and Co-payment",
+    "content": "Cataract surgery and lens replacement are covered up to Rs. 40,000 per eye subject to a mandatory 10% co-pay (co-payment) by the insured policyholder. For senior citizens aged above 60 years, a 10% co-pay applies on admissible claim amounts.",
+    "section": "Ophthalmology and Co-payment",
+    "subsection": null,
+    "clause_type": "co_payment",
+    "procedures_covered": [
+      "cataract surgery"
+    ],
+    "waiting_period": null,
+    "age_limits": "No upper limit",
+    "amount_limits": "Rs. 40,000",
+    "document_source": "CHOTGDP23004V012223.pdf",
+    "page_number": 14,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "PED_001",
+    "title": "Pre-existing Disease (PED) Waiting Period",
+    "content": "Any pre-existing disease or condition (including diabetes, hypertension, asthma, thyroid disorders, or chronic illnesses declared or existing prior to policy inception) is subject to a mandatory waiting period of 36 months (3 years) of continuous coverage before claims related to diabetes treatment or other pre-existing conditions are covered.",
+    "section": "Pre-existing Conditions",
+    "subsection": null,
+    "clause_type": "waiting_period",
+    "procedures_covered": [
+      "diabetes treatment"
+    ],
+    "waiting_period": "36 months",
+    "age_limits": null,
+    "amount_limits": null,
+    "document_source": "EDLHLGA23009V012223.pdf",
+    "page_number": 9,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "DAY_001",
+    "title": "Daycare Procedures Coverage",
+    "content": "Daycare procedures and medical treatments requiring less than 24 hours of hospitalization due to technological advancement (including dialysis, chemotherapy, radiotherapy, arthroscopy, and minor daycare procedure operations) are covered up to Rs. 50,000.",
+    "section": "Daycare Benefits",
+    "subsection": null,
+    "clause_type": "coverage",
+    "procedures_covered": [
+      "daycare procedure",
+      "knee surgery",
+      "cataract surgery"
+    ],
+    "waiting_period": null,
+    "age_limits": null,
+    "amount_limits": "Rs. 50,000",
+    "document_source": "HDFHLIP23024V072223.pdf",
+    "page_number": 11,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "EMG_001",
+    "title": "Emergency and Accidental Treatment Coverage",
+    "content": "Emergency hospitalization and accidental injury treatment are covered from day one with no waiting period up to Rs. 500,000 across all network and non-network hospitals in India including Mumbai, Pune, Delhi, Chennai, Bangalore, and Hyderabad.",
+    "section": "Emergency Benefits",
+    "subsection": null,
+    "clause_type": "coverage",
+    "procedures_covered": [
+      "accident",
+      "emergency",
+      "heart surgery"
+    ],
+    "waiting_period": "0 days",
+    "age_limits": null,
+    "amount_limits": "Rs. 500,000",
+    "document_source": "ICIHLIP22012V012223.pdf",
+    "page_number": 6,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "NET_001",
+    "title": "Network Hospital Cashless Facility",
+    "content": "Cashless hospitalization facility is available at all empaneled network hospitals across India (Pune, Mumbai, Delhi, Bangalore, Chennai, Hyderabad, Kolkata). Reimbursement claims at non-network hospitals are subject to standard policy terms.",
+    "section": "Network Hospitals",
+    "subsection": null,
+    "clause_type": "network",
+    "procedures_covered": [],
+    "waiting_period": null,
+    "age_limits": null,
+    "amount_limits": null,
+    "document_source": "BAJHLIP23020V012223.pdf",
+    "page_number": 18,
+    "relevance_score": 0.0
+  },
+  {
+    "clause_id": "DENT_001",
+    "title": "Dental Treatment Exclusion",
+    "content": "Routine dental treatment, root canal, orthodontics, and dental implants are excluded and not covered unless necessitated due to accidental injury requiring hospitalization.",
+    "section": "Exclusions",
+    "subsection": null,
+    "clause_type": "exclusion",
+    "procedures_covered": [
+      "dental"
+    ],
+    "waiting_period": null,
+    "age_limits": null,
+    "amount_limits": null,
+    "document_source": "CHOTGDP23004V012223.pdf",
+    "page_number": 21,
+    "relevance_score": 0.0
+  }
+]

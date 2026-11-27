@@ -501,11 +501,12 @@ class EmbeddingGenerator:
         # Generate embeddings in batch
         result = self.generate_batch_embeddings(contents)
         
-        # Assign chunk IDs to embeddings
+        # Assign chunk IDs and metadata to embeddings
         embeddings = result.embeddings
         for i, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
             if i < len(embeddings):
                 embedding.chunk_id = chunk.id
+                embedding.chunk_metadata = chunk
         
         # Log any errors
         if result.errors:

@@ -12,6 +12,7 @@ from .core.logging_utils import get_pipeline_logger
 from .core.utils import timing_decorator, generate_correlation_id
 from .stages import (
     DocumentDownloader,
+    Stage1DocumentProcessor,
     Stage2LLMParser,
     UnifiedSearchEngine,
     ClauseMatcher,
@@ -45,7 +46,7 @@ class DocumentProcessingPipeline(IDocumentProcessingPipeline):
         
         self.llm_manager = LLMManager(primary_config=llm_config)
         
-        self.downloader = DocumentDownloader()
+        self.downloader = Stage1DocumentProcessor(enable_preprocessing=False)
         self.llm_parser = Stage2LLMParser(self.llm_manager)
         self.search_engine = UnifiedSearchEngine()
         self.clause_matcher = ClauseMatcher(self.search_engine)
@@ -65,7 +66,7 @@ class DocumentProcessingPipeline(IDocumentProcessingPipeline):
         start_time = datetime.now()
         stage_durations = {}
         
-        self.logger.info(f"Starting pipeline processing", correlation_id=correlation_id, url=document_url)
+        self.logger.info("Starting pipeline processing", correlation_id=correlation_id, url=document_url)
         
         try:
             # Stage 1: Input Documents
@@ -81,8 +82,10 @@ class DocumentProcessingPipeline(IDocumentProcessingPipeline):
             
             # Stage 3: Embedding Search
             s3_start = time.time()
-            embeddings = self.search_engine.create_embeddings(parsed_content.chunks)
-            self.search_engine.build_index(embeddings)
+            if parsed_content.chunks:
+                embeddings = self.search_engine.create_embeddings(parsed_content.chunks)
+                if embeddings:
+                    self.search_engine.build_index(embeddings)
             stage_durations["Stage 3: Embedding Search"] = (time.time() - s3_start) * 1000
             
             # Stage 4 & 5: Matching and Evaluation for each query

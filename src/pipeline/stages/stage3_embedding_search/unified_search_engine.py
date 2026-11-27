@@ -185,10 +185,19 @@ class UnifiedSearchEngine(IEmbeddingSearchEngine):
         
         return False
     
+    def _get_embedding_generator(self):
+        """Lazily initialize the embedding generator when needed."""
+        if not hasattr(self, "_embedding_generator") or self._embedding_generator is None:
+            from .embedding_generator import EmbeddingGenerator
+            self._embedding_generator = EmbeddingGenerator()
+        return self._embedding_generator
+
     def create_embeddings(self, chunks: List[ContentChunk]) -> List[Embedding]:
-        """Create embeddings for content chunks (delegates to embedding generator)"""
-        # This should be handled by the EmbeddingGenerator
-        raise NotImplementedError("create_embeddings should be handled by EmbeddingGenerator")
+        """Create embeddings for content chunks (delegates to EmbeddingGenerator)"""
+        if not chunks:
+            return []
+        generator = self._get_embedding_generator()
+        return generator.create_embeddings(chunks)
     
     def build_index(self, embeddings: List[Embedding]) -> VectorIndex:
         """Build vector index from embeddings"""
@@ -221,8 +230,10 @@ class UnifiedSearchEngine(IEmbeddingSearchEngine):
     
     def search_similar(self, query: str, top_k: int = 5) -> List[SearchResult]:
         """Search for similar content using query string"""
-        # This requires embedding generation from query string
-        raise NotImplementedError("search_similar with query string requires embedding generator integration")
+        generator = self._get_embedding_generator()
+        query_embedding = generator.generate_single_embedding(query)
+        search_config = UnifiedSearchConfiguration(top_k=top_k)
+        return self.search_similar_by_vector(query_embedding.vector, search_config)
     
     def search_similar_by_vector(
         self, 

@@ -1,53 +1,72 @@
-"""
-Missing module: Gemini Claim Evaluator
-Evaluates insurance claims using Google Gemini AI
-"""
+"""Enhanced Claim Evaluator using Google Gemini AI with rule-based fallback."""
 
-from typing import Dict, Any, List, Optional
-from .claim_evaluator import ClaimEvaluator, ClaimDecision
-from ..query_parsing.query_parser import ClaimQuery
-from ..semantic_search.semantic_retriever import SemanticRetriever
-import google.generativeai as genai
 import os
 import json
+import logging
+from typing import Dict, Any, List, Optional, Union
+
+try:
+    import google.generativeai as genai
+except ImportError:
+    genai = None
+
+from .claim_evaluator import ClaimEvaluator, ClaimDecision
+from ..query_parsing.query_parser import ClaimQuery, QueryParser
+from ..semantic_search.semantic_retriever import SemanticRetriever
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 
 class GeminiClaimEvaluator(ClaimEvaluator):
-    """Enhanced claim evaluator using Gemini AI"""
-    
-    def __init__(self, semantic_retriever: SemanticRetriever):
-        """Initialize Gemini claim evaluator"""
+    """Enhanced claim evaluator using Gemini AI with fallback to ClaimEvaluator."""
+
+    def __init__(self, semantic_retriever: Optional[SemanticRetriever] = None):
         super().__init__(semantic_retriever)
-        
+        self.model = None
+        self._query_parser = QueryParser()
+
         api_key = os.getenv("GOOGLE_API_KEY")
-        if not api_key:
-            raise ValueError("GOOGLE_API_KEY environment variable not set")
-        
-        genai.configure(api_key=api_key)
-        self.model = genai.GenerativeModel('gemini-2.0-flash')
-    
-    def evaluate_claim(self, query: ClaimQuery) -> ClaimDecision:
-        """Evaluate claim using Gemini AI with semantic search"""
+        if api_key and api_key != "your_gemini_api_key_here" and genai is not None:
+            try:
+                genai.configure(api_key=api_key)
+                self.model = genai.GenerativeModel("gemini-1.5-flash")
+            except Exception as e:
+                logger.warning(f"Failed to configure Gemini model: {e}")
+                self.model = None
+
+    def evaluate_claim(
+        self,
+        query: Union[ClaimQuery, str],
+        clauses: Optional[List[Any]] = None,
+    ) -> ClaimDecision:
+        """Evaluate claim using Gemini AI with fallback to rule-based ClaimEvaluator."""
+        if isinstance(query, str):
+            claim_query = self._query_parser.parse_query(query)
+        else:
+            claim_query = query
+
+        if not self.model:
+            return super().evaluate_claim(claim_query)
+
         try:
-            # Get relevant clauses using semantic search
-            relevant_clauses = self.semantic_retriever.search_relevant_clauses(query, top_k=15)
-            
-            # Create prompt for Gemini
-            clause_text = "\n\n".join([
-                f"Clause {i+1}: {clause.text}"
-                for i, clause in enumerate(relevant_clauses[:5])
-            ])
-            
+            relevant_clauses = self.semantic_retriever.search_relevant_clauses(claim_query, top_k=5)
+            clause_text = "\n\n".join(
+                f"Clause {i + 1} ({clause.clause_id}): {clause.content}"
+                for i, (clause, _) in enumerate(relevant_clauses)
+            )
+
             prompt = f"""
 Based on the following insurance policy clauses and patient information, evaluate this insurance claim.
 
 Patient Information:
-- Age: {query.age}
-- Gender: {query.gender}
-- Procedure: {query.procedure}
-- Location: {query.location}
-- Policy Age (months): {query.policy_age_months}
-- Hospital: {query.hospital}
-- Amount Claimed: {query.amount_claimed}
+- Age: {claim_query.age}
+- Gender: {claim_query.gender}
+- Procedure: {claim_query.procedure}
+- Location: {claim_query.location}
+- Policy Age (months): {claim_query.policy_age_months}
+- Hospital Type: {claim_query.hospital_type}
+- Amount Claimed: {claim_query.amount_claimed}
 
 Relevant Policy Clauses:
 {clause_text}
@@ -60,37 +79,34 @@ Provide your evaluation as a JSON object with:
 
 Return ONLY valid JSON:
 """
-            
             response = self.model.generate_content(prompt)
             response_text = response.text.strip()
-            
-            # Parse JSON response
-            json_data = json.loads(response_text)
-            
-            # Format mapped clauses
+            if response_text.startswith("```json"):
+                response_text = response_text[7:]
+            if response_text.startswith("```"):
+                response_text = response_text[3:]
+            if response_text.endswith("```"):
+                response_text = response_text[:-3]
+
+            json_data = json.loads(response_text.strip())
             mapped_clauses = [
                 {
                     "clause_id": clause.clause_id,
-                    "text": clause.text[:200] + "..." if len(clause.text) > 200 else clause.text,
-                    "relevance": f"{clause.relevance_score:.2f}"
+                    "title": clause.title,
+                    "content": clause.content[:200] + "..." if len(clause.content) > 200 else clause.content,
+                    "similarity_score": round(float(score), 3),
                 }
-                for clause in relevant_clauses[:5]
+                for clause, score in relevant_clauses[:5]
             ]
-            
+
             return ClaimDecision(
-                decision=json_data.get('decision', 'rejected'),
-                amount=json_data.get('amount'),
-                justification=json_data.get('justification', 'Unable to evaluate'),
+                decision=json_data.get("decision", "rejected"),
+                amount=json_data.get("amount"),
+                justification=json_data.get("justification", "Unable to evaluate"),
                 mapped_clauses=mapped_clauses,
-                confidence_score=json_data.get('confidence', 0.5),
-                assumptions_used=query.assumptions
+                confidence_score=float(json_data.get("confidence", 0.5)),
+                assumptions_used=claim_query.assumptions,
             )
-        
-        except json.JSONDecodeError as e:
-            print(f"Error parsing Gemini response: {e}")
-            # Fall back to parent evaluator
-            return super().evaluate_claim(query)
         except Exception as e:
-            print(f"Error in Gemini evaluation: {e}")
-            # Fall back to parent evaluator
-            return super().evaluate_claim(query)
+            logger.warning(f"Gemini evaluation failed ({e}); falling back to rule-based evaluation")
+            return super().evaluate_claim(claim_query)
