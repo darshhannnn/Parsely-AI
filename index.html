@@ -731,20 +731,27 @@
                     <!-- File Upload Tab -->
                     <div id="fileTab" class="tab-content">
                         <div class="form-group">
-                            <label class="form-label">Upload PDF Document</label>
+                            <label class="form-label">Upload Document (PDF, DOCX, or EML)</label>
                             <div class="file-upload-area" id="fileUploadArea">
                                 <div class="file-upload-content">
                                     <div class="file-upload-icon">📄</div>
                                     <div class="file-upload-text">
-                                        <strong>Drop your PDF here</strong> or <span class="file-upload-link">browse
+                                        <strong>Drop your document here</strong> or <span class="file-upload-link">browse
                                             files</span>
                                     </div>
-                                    <div class="file-upload-hint">Supports PDF files up to 10MB</div>
+                                    <div class="file-upload-hint">Supports PDF, DOCX, and EML files up to 50MB</div>
                                 </div>
-                                <input type="file" id="fileInput" accept=".pdf" style="display: none;">
+                                <input type="file" id="fileInput" accept=".pdf,.docx,.eml" style="display: none;">
                             </div>
                             <div id="fileInfo" class="file-info"></div>
                         </div>
+                    </div>
+
+                    <!-- Bearer Token -->
+                    <div class="form-group">
+                        <label class="form-label" for="bearerToken">API Bearer Token (HACKATHON_API_TOKEN)</label>
+                        <input type="password" id="bearerToken" class="form-input"
+                            placeholder="Enter your HACKATHON_API_TOKEN" autocomplete="off">
                     </div>
 
                     <!-- Questions Section -->
@@ -784,7 +791,7 @@ What are the key points mentioned?</textarea>
                     <div class="link-card">
                         <h4>📚 API Documentation</h4>
                         <p>Interactive Swagger UI with live testing capabilities</p>
-                        <a href="https://parsely-ai-production-f2ad.up.railway.app/docs" target="_blank"
+                        <a href="/docs" target="_blank"
                             class="btn btn-primary">
                             View Documentation
                         </a>
@@ -793,7 +800,7 @@ What are the key points mentioned?</textarea>
                     <div class="link-card">
                         <h4>🏥 Health Monitor</h4>
                         <p>Real-time API status and system information</p>
-                        <a href="https://parsely-ai-production-f2ad.up.railway.app/health" target="_blank"
+                        <a href="/health" target="_blank"
                             class="btn btn-primary">
                             Check Status
                         </a>
@@ -821,14 +828,34 @@ What are the key points mentioned?</textarea>
     </main>
 
     <script>
-        const API_BASE = 'http://localhost:8000';
-        const BEARER_TOKEN = '8e6a11e26a0e51d768ce7fb55743017cb25ee7c6891e15c4ab2f1bf971bf9d63';
+        const API_BASE = (window.location.origin && window.location.origin.startsWith('http'))
+            ? window.location.origin
+            : 'http://localhost:8000';
 
         let selectedFile = null;
         let currentTab = 'url';
 
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        function getBearerToken() {
+            const input = document.getElementById('bearerToken');
+            const token = input ? input.value.trim() : '';
+            if (token) {
+                sessionStorage.setItem('parsely_bearer_token', token);
+            }
+            return token;
+        }
+
         // Check API status on page load
         window.addEventListener('load', function () {
+            const saved = sessionStorage.getItem('parsely_bearer_token');
+            if (saved) {
+                document.getElementById('bearerToken').value = saved;
+            }
             checkAPIStatus();
             initializeFileUpload();
         });
@@ -855,77 +882,6 @@ What are the key points mentioned?</textarea>
             }
         }
 
-        async function processDocument() {
-            const pdfUrl = document.getElementById('pdfUrl').value.trim();
-            const questionsText = document.getElementById('questions').value.trim();
-
-            if (!pdfUrl || !questionsText) {
-                showResult('error', 'Please provide both PDF URL and questions');
-                return;
-            }
-
-            const questions = questionsText.split('\n').filter(q => q.trim()).map(q => q.trim());
-
-            if (questions.length === 0) {
-                showResult('error', 'Please provide at least one question');
-                return;
-            }
-
-            // Show loading
-            document.getElementById('loadingIndicator').style.display = 'block';
-
-            const payload = {
-                documents: pdfUrl,
-                questions: questions
-            };
-
-            try {
-                const startTime = Date.now();
-                const response = await fetch(`${API_BASE}/hackrx/run`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${BEARER_TOKEN}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const endTime = Date.now();
-                const processingTime = ((endTime - startTime) / 1000).toFixed(2);
-                const data = await response.json();
-
-                // Hide loading
-                document.getElementById('loadingIndicator').style.display = 'none';
-
-                if (response.ok && data.answers) {
-                    let resultHtml = `
-                        <div class="result-content">
-                            <h4 style="margin-bottom: 1rem; color: var(--success);">✅ Processing Complete</h4>
-                            <p><strong>Processing Time:</strong> ${processingTime}s</p>
-                            <p><strong>Questions Processed:</strong> ${questions.length}</p>
-                            <p><strong>Answers Generated:</strong> ${data.answers.length}</p>
-                        </div>
-                    `;
-
-                    data.answers.forEach((answer, index) => {
-                        resultHtml += `
-                            <div class="answer-item">
-                                <div class="question">Q${index + 1}: ${questions[index]}</div>
-                                <div class="answer">${answer}</div>
-                            </div>
-                        `;
-                    });
-
-                    showResult('success', resultHtml);
-                } else {
-                    showResult('error', `Processing failed: ${data.detail || 'Unknown error'}`);
-                }
-            } catch (error) {
-                document.getElementById('loadingIndicator').style.display = 'none';
-                showResult('error', `Network error: ${error.message}`);
-            }
-        }
-
         function showResult(type, content) {
             const resultsDiv = document.getElementById('results');
             const timestamp = new Date().toLocaleString();
@@ -948,15 +904,12 @@ What are the key points mentioned?</textarea>
         function switchTab(tabName) {
             currentTab = tabName;
 
-            // Update tab buttons
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
             document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
 
-            // Update tab content
             document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
             document.getElementById(tabName + 'Tab').classList.add('active');
 
-            // Clear results when switching tabs
             clearResults();
         }
 
@@ -964,21 +917,17 @@ What are the key points mentioned?</textarea>
         function initializeFileUpload() {
             const fileUploadArea = document.getElementById('fileUploadArea');
             const fileInput = document.getElementById('fileInput');
-            const fileInfo = document.getElementById('fileInfo');
 
-            // Click to upload
             fileUploadArea.addEventListener('click', () => {
                 fileInput.click();
             });
 
-            // File input change
             fileInput.addEventListener('change', (e) => {
                 if (e.target.files.length > 0) {
                     handleFileSelect(e.target.files[0]);
                 }
             });
 
-            // Drag and drop
             fileUploadArea.addEventListener('dragover', (e) => {
                 e.preventDefault();
                 fileUploadArea.classList.add('dragover');
@@ -1001,16 +950,16 @@ What are the key points mentioned?</textarea>
         }
 
         function handleFileSelect(file) {
-            // Validate file type
-            if (file.type !== 'application/pdf') {
-                showResult('error', 'Please select a PDF file only.');
+            const allowedExtensions = ['.pdf', '.docx', '.eml'];
+            const lowerName = (file.name || '').toLowerCase();
+            if (!allowedExtensions.some(ext => lowerName.endsWith(ext))) {
+                showResult('error', 'Please select a PDF, DOCX, or EML file.');
                 return;
             }
 
-            // Validate file size (10MB limit)
-            const maxSize = 10 * 1024 * 1024; // 10MB
+            const maxSize = 50 * 1024 * 1024; // 50MB
             if (file.size > maxSize) {
-                showResult('error', 'File size must be less than 10MB.');
+                showResult('error', 'File size must be less than 50MB.');
                 return;
             }
 
@@ -1025,7 +974,7 @@ What are the key points mentioned?</textarea>
             fileInfo.innerHTML = `
                 <div class="file-details">
                     <div>
-                        <div class="file-name">📄 ${file.name}</div>
+                        <div class="file-name">📄 ${escapeHtml(file.name)}</div>
                         <div class="file-size">${fileSize} MB</div>
                     </div>
                     <div class="file-status">✅ Ready to process</div>
@@ -1035,27 +984,14 @@ What are the key points mentioned?</textarea>
             fileInfo.classList.add('show');
         }
 
-        async function uploadFileToTempService(file) {
-            // For demo purposes, we'll convert the file to base64 and simulate processing
-            // In a real implementation, you'd upload to a temporary file service
-
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    // Simulate file upload delay
-                    setTimeout(() => {
-                        // For demo, we'll use a sample PDF URL since the API expects URLs
-                        resolve('https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf');
-                    }, 1000);
-                };
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-
-        // Updated processDocument function
         async function processDocument() {
             const questionsText = document.getElementById('questions').value.trim();
+            const bearerToken = getBearerToken();
+
+            if (!bearerToken) {
+                showResult('error', 'Please enter your API Bearer Token (HACKATHON_API_TOKEN).');
+                return;
+            }
 
             if (!questionsText) {
                 showResult('error', 'Please provide at least one question');
@@ -1069,66 +1005,49 @@ What are the key points mentioned?</textarea>
                 return;
             }
 
-            let documentUrl = '';
-
-            // Handle different input methods
-            if (currentTab === 'url') {
-                documentUrl = document.getElementById('pdfUrl').value.trim();
-                if (!documentUrl) {
-                    showResult('error', 'Please provide a PDF URL');
-                    return;
-                }
-            } else if (currentTab === 'file') {
-                if (!selectedFile) {
-                    showResult('error', 'Please select a PDF file to upload');
-                    return;
-                }
-
-                // Show loading
-                document.getElementById('loadingIndicator').style.display = 'block';
-
-                try {
-                    // Upload file to temporary service
-                    documentUrl = await uploadFileToTempService(selectedFile);
-
-                    // Update loading message
-                    document.querySelector('#loadingIndicator p').textContent = 'File uploaded! Processing document through AI pipeline...';
-                } catch (error) {
-                    document.getElementById('loadingIndicator').style.display = 'none';
-                    showResult('error', `File upload failed: ${error.message}`);
-                    return;
-                }
-            }
-
-            // Show loading if not already shown
-            if (document.getElementById('loadingIndicator').style.display !== 'block') {
-                document.getElementById('loadingIndicator').style.display = 'block';
-            }
-
-            const payload = {
-                documents: documentUrl,
-                questions: questions
-            };
+            let response;
+            const startTime = Date.now();
 
             try {
-                const startTime = Date.now();
-                const response = await fetch(`${API_BASE}/hackrx/run`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${BEARER_TOKEN}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
+                if (currentTab === 'url') {
+                    const documentUrl = document.getElementById('pdfUrl').value.trim();
+                    if (!documentUrl) {
+                        showResult('error', 'Please provide a document URL');
+                        return;
+                    }
+                    document.getElementById('loadingIndicator').style.display = 'block';
+                    response = await fetch(`${API_BASE}/hackrx/run`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${bearerToken}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ documents: documentUrl, questions: questions })
+                    });
+                } else {
+                    if (!selectedFile) {
+                        showResult('error', 'Please select a document file to upload');
+                        return;
+                    }
+                    document.getElementById('loadingIndicator').style.display = 'block';
+                    document.querySelector('#loadingIndicator p').textContent = 'Uploading and processing your document through our AI pipeline...';
+                    const formData = new FormData();
+                    formData.append('file', selectedFile);
+                    formData.append('questions', JSON.stringify(questions));
+                    response = await fetch(`${API_BASE}/hackrx/upload`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${bearerToken}`
+                        },
+                        body: formData
+                    });
+                }
 
                 const endTime = Date.now();
                 const processingTime = ((endTime - startTime) / 1000).toFixed(2);
                 const data = await response.json();
 
-                // Hide loading
                 document.getElementById('loadingIndicator').style.display = 'none';
-
-                // Reset loading message
                 document.querySelector('#loadingIndicator p').textContent = 'Processing your document through our AI pipeline...';
 
                 if (response.ok && data.answers) {
@@ -1136,7 +1055,7 @@ What are the key points mentioned?</textarea>
                         <div class="result-content">
                             <h4 style="margin-bottom: 1rem; color: var(--success);">✅ Processing Complete</h4>
                             <p><strong>Input Method:</strong> ${currentTab === 'url' ? 'URL' : 'File Upload'}</p>
-                            ${currentTab === 'file' ? `<p><strong>File:</strong> ${selectedFile.name}</p>` : ''}
+                            ${currentTab === 'file' ? `<p><strong>File:</strong> ${escapeHtml(selectedFile.name)}</p>` : ''}
                             <p><strong>Processing Time:</strong> ${processingTime}s</p>
                             <p><strong>Questions Processed:</strong> ${questions.length}</p>
                             <p><strong>Answers Generated:</strong> ${data.answers.length}</p>
@@ -1146,20 +1065,20 @@ What are the key points mentioned?</textarea>
                     data.answers.forEach((answer, index) => {
                         resultHtml += `
                             <div class="answer-item">
-                                <div class="question">Q${index + 1}: ${questions[index]}</div>
-                                <div class="answer">${answer}</div>
+                                <div class="question">Q${index + 1}: ${escapeHtml(questions[index])}</div>
+                                <div class="answer">${escapeHtml(answer)}</div>
                             </div>
                         `;
                     });
 
                     showResult('success', resultHtml);
                 } else {
-                    showResult('error', `Processing failed: ${data.detail || 'Unknown error'}`);
+                    showResult('error', `Processing failed: ${escapeHtml(data.detail || 'Unknown error')}`);
                 }
             } catch (error) {
                 document.getElementById('loadingIndicator').style.display = 'none';
                 document.querySelector('#loadingIndicator p').textContent = 'Processing your document through our AI pipeline...';
-                showResult('error', `Network error: ${error.message}`);
+                showResult('error', `Network error: ${escapeHtml(error.message)}`);
             }
         }
     </script>

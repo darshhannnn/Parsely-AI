@@ -3,9 +3,8 @@ Caching system for document processing pipeline
 """
 
 import json
-import hashlib
-from typing import Any, Optional, Dict
-from datetime import timedelta
+import time
+from typing import Any, Optional, Dict, Tuple
 
 from .interfaces import ICacheManager
 from .logging_utils import get_pipeline_logger
@@ -19,22 +18,29 @@ except ImportError:
 
 
 class MemoryCacheManager(ICacheManager):
-    """Simple in-memory cache manager"""
-    
+    """In-memory cache manager with optional per-key TTL expiration."""
+
     def __init__(self):
-        self._cache = {}
+        self._cache: Dict[str, Tuple[Any, Optional[float]]] = {}
         self.logger = get_pipeline_logger()
-        
+
     def get(self, key: str) -> Optional[Any]:
-        return self._cache.get(key)
-        
-    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> None:
-        self._cache[key] = value
-        
-    def delete(self, key: str) -> None:
-        if key in self._cache:
+        entry = self._cache.get(key)
+        if entry is None:
+            return None
+        value, expires_at = entry
+        if expires_at is not None and time.monotonic() >= expires_at:
             del self._cache[key]
-            
+            return None
+        return value
+
+    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> None:
+        expires_at = (time.monotonic() + ttl) if (ttl is not None and ttl > 0) else None
+        self._cache[key] = (value, expires_at)
+
+    def delete(self, key: str) -> None:
+        self._cache.pop(key, None)
+
     def clear(self) -> None:
         self._cache.clear()
 

@@ -17,7 +17,7 @@ from src.api.hackathon_main import (
 
 client = TestClient(app)
 
-VALID_TOKEN = "8e6a11e26a0e51d768ce7fb55743017cb25ee7c6891e15c4ab2f1bf971bf9d63"
+VALID_TOKEN = "test-bearer-token-for-unit-tests"
 
 
 @pytest.fixture(autouse=True)
@@ -67,6 +67,47 @@ class TestHackathonAPI:
         assert response.status_code == 200
         assert "text/html" in response.headers["content-type"]
         assert "LLM Document Processing" in response.text
+
+    def test_demo_interface_served(self):
+        """Test the landing/demo interface is served at /demo"""
+        response = client.get("/demo")
+        assert response.status_code == 200
+        assert "text/html" in response.headers["content-type"]
+        assert "Parsely AI" in response.text
+
+    def test_upload_endpoint_success(self):
+        """Test direct file upload processing at /hackrx/upload"""
+        headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+        with patch("src.api.hackathon_main.process_document_and_questions") as mock_process:
+            mock_process.return_value = ["Grace period is 30 days."]
+            response = client.post(
+                "/hackrx/upload",
+                headers=headers,
+                files={"file": ("policy.pdf", b"%PDF-1.4 sample policy content", "application/pdf")},
+                data={"questions": '["What is the grace period?"]'},
+            )
+        assert response.status_code == 200
+        assert response.json()["answers"] == ["Grace period is 30 days."]
+
+    def test_upload_endpoint_rejects_empty_file(self):
+        """Test /hackrx/upload rejects empty files"""
+        headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+        response = client.post(
+            "/hackrx/upload",
+            headers=headers,
+            files={"file": ("empty.pdf", b"", "application/pdf")},
+            data={"questions": "What is this about?"},
+        )
+        assert response.status_code == 400
+
+    def test_upload_endpoint_requires_auth(self):
+        """Test /hackrx/upload requires bearer token"""
+        response = client.post(
+            "/hackrx/upload",
+            files={"file": ("policy.pdf", b"%PDF-1.4 content", "application/pdf")},
+            data={"questions": "What is this about?"},
+        )
+        assert response.status_code in (401, 403)
 
     def test_authentication_valid_token(self):
         """Test authentication with valid token"""

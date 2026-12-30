@@ -59,8 +59,8 @@ def deploy_railway():
     print("2. Login: railway login")
     print("3. Create project: railway new")
     print("4. Set environment variables:")
-    print(f"   railway variables set GOOGLE_API_KEY={os.getenv('GOOGLE_API_KEY')}")
-    print(f"   railway variables set HACKATHON_API_TOKEN={os.getenv('HACKATHON_API_TOKEN')}")
+    print("   railway variables set GOOGLE_API_KEY=<YOUR_GOOGLE_API_KEY>")
+    print("   railway variables set HACKATHON_API_TOKEN=<YOUR_HACKATHON_API_TOKEN>")
     print("5. Deploy: railway up")
     print("\n📝 Your webhook URL will be: https://your-app.railway.app/hackrx/run")
 
@@ -74,8 +74,8 @@ def deploy_render():
     print("   - Build Command: pip install -r requirements.txt")
     print("   - Start Command: python -m uvicorn src.api.hackathon_main:app --host 0.0.0.0 --port $PORT")
     print("5. Add environment variables:")
-    print(f"   - GOOGLE_API_KEY: {os.getenv('GOOGLE_API_KEY')}")
-    print(f"   - HACKATHON_API_TOKEN: {os.getenv('HACKATHON_API_TOKEN')}")
+    print("   - GOOGLE_API_KEY: <YOUR_GOOGLE_API_KEY>")
+    print("   - HACKATHON_API_TOKEN: <YOUR_HACKATHON_API_TOKEN>")
     print("   - PYTHONPATH: /opt/render/project/src")
     print("\n📝 Your webhook URL will be: https://your-app.onrender.com/hackrx/run")
 
@@ -86,8 +86,8 @@ def deploy_fly():
     print("2. Login: fly auth login")
     print("3. Launch app: fly launch")
     print("4. Set secrets:")
-    print(f"   fly secrets set GOOGLE_API_KEY={os.getenv('GOOGLE_API_KEY')}")
-    print(f"   fly secrets set HACKATHON_API_TOKEN={os.getenv('HACKATHON_API_TOKEN')}")
+    print("   fly secrets set GOOGLE_API_KEY=<YOUR_GOOGLE_API_KEY>")
+    print("   fly secrets set HACKATHON_API_TOKEN=<YOUR_HACKATHON_API_TOKEN>")
     print("5. Deploy: fly deploy")
     print("\n📝 Your webhook URL will be: https://your-app.fly.dev/hackrx/run")
 
@@ -97,8 +97,8 @@ def deploy_vercel():
     print("1. Install Vercel CLI: npm install -g vercel")
     print("2. Login: vercel login")
     print("3. Add secrets:")
-    print(f"   vercel secrets add google_api_key {os.getenv('GOOGLE_API_KEY')}")
-    print(f"   vercel secrets add hackathon_api_token {os.getenv('HACKATHON_API_TOKEN')}")
+    print("   vercel secrets add google_api_key <YOUR_GOOGLE_API_KEY>")
+    print("   vercel secrets add hackathon_api_token <YOUR_HACKATHON_API_TOKEN>")
     print("4. Deploy: vercel --prod")
     print("\n📝 Your webhook URL will be: https://your-app.vercel.app/hackrx/run")
 

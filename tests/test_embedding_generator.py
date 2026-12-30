@@ -86,8 +86,8 @@ class TestEmbeddingGenerator:
                 embeddings.append(embedding)
             
             if len(embeddings) == 1:
-                return torch.tensor(embeddings[0])
-            return torch.tensor(embeddings)
+                return torch.from_numpy(embeddings[0])
+            return torch.from_numpy(np.asarray(embeddings))
         
         mock_model.encode = mock_encode
         return mock_model

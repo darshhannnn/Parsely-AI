@@ -1,128 +1,95 @@
-# 🚀 Parsely AI - Clean Project Structure
+# Parsely AI - Project Structure
 
-## 📁 Essential Files Only
+## Overview
 
-### **🔧 Core Application**
-```
-src/api/hackathon_main.py          # Main FastAPI application with multi-format support
-main.py                            # Railway deployment entry point
-start_hackathon_api.py            # Local development server
-```
+Parsely AI is organized into a modular 6-stage document processing pipeline, a clause-aware RAG retrieval subsystem with a reproducible evaluation harness, an insurance claim evaluation subsystem, and unified FastAPI entrypoints.
 
-### **⚙️ Configuration**
-```
-.env                               # Environment variables
-.env.example                       # Environment template
-.env.railway                       # Railway-specific environment
+## Directory Layout
+
+### Core Entrypoints & Deployment
+
+```text
+main.py                            # Production / Railway entry point (runs hackathon_main)
+start_hackathon_api.py             # Local server startup with environment checks
+simple_start.py                    # Minimal local startup script
+Dockerfile                         # Multi-stage Docker image (runs unified src.api.main)
+Procfile                           # Process configuration for PaaS hosting
+railway.json                       # Railway deployment and healthcheck config
+deploy.py                          # Multi-platform deployment instructions helper
 requirements.txt                   # Python dependencies
+pyproject.toml                     # Packaging, Black, isort, and mypy configuration
 ```
 
-### **🚀 Deployment**
-```
-Dockerfile                         # Docker container configuration
-railway.json                       # Railway deployment config
-Procfile                          # Process configuration
-deploy.py                          # Multi-platform deployment helper
+### Configuration & Environment
+
+```text
+.env.example                       # Environment variable template (safe for git)
+.env.railway                       # Railway environment variable template
+.flake8                            # Flake8 lint rules
+pytest.ini                         # Pytest configuration and markers
+conftest.py                        # Root pytest path setup
+config/
+├── settings.py                    # Paths, model defaults, and insurance rule constants
+├── gemini_config.py               # Google Gemini model & generation config
+└── security.py                    # Security configuration constants
 ```
 
-### **🧪 Testing & Validation**
-```
-validate_hackathon_requirements.py # Comprehensive API validation
-test_api_simple.py                 # Simple API testing script
-test_deployed_api.py               # Deployed API testing
-tests/                             # Comprehensive test suite
-```
+### Source Code (`src/`)
 
-### **🌐 Web Interface**
-```
-web_interface.html                 # Complete testing web interface
-index.html                         # Main web interface
-```
-
-### **📋 Utilities**
-```
-update_api_key.py                  # Google API key update utility
-API_KEY_UPDATE_GUIDE.md           # API key update instructions
-```
-
-### **📚 Documentation**
-```
-README.md                          # Main project documentation
-PROJECT_STRUCTURE.md               # This file - project structure
-QUICK_START.md                     # Quick setup guide
-MULTIFORMAT_IMPLEMENTATION.md      # Multi-format processing documentation
-LICENSE                           # License file
-```
-
-### **🏗️ Source Code Structure**
-```
+```text
 src/
 ├── api/
-│   └── hackathon_main.py          # Enhanced multi-format API
-└── pipeline/                      # 6-stage processing pipeline
-    ├── core/                      # Core interfaces and models
-    └── stages/
-        ├── extractors/            # Enhanced format extractors
-        ├── preprocessing/         # Metadata and normalization
-        └── stage1_input_documents.py
+│   ├── hackathon_main.py          # Hackathon webhook API (/hackrx/run, /hackrx/upload, /ui, /demo)
+│   └── main.py                    # Unified API combining pipeline, claim evaluator, webhook & UI
+├── retrieval/
+│   └── context_retrieval.py       # Clause-aware SemanticChunker + TF-IDF + RRF EmbeddingReranker
+├── pipeline/
+│   ├── pipeline_orchestrator.py   # 6-stage DocumentProcessingPipeline orchestrator
+│   ├── core/                      # Interfaces, models, config, TTL cache, logging, metrics, utils
+│   └── stages/
+│       ├── stage1_input_documents.py
+│       ├── extractors/            # Enhanced PDF, DOCX, and Email extractors
+│       ├── preprocessing/         # Metadata extraction, normalization, temp file manager
+│       ├── stage2_llm_parser/     # LLM providers, content chunker, clause identifier, prompts
+│       ├── stage3_embedding_search/  # Embedding generator, FAISS, Pinecone, unified engine
+│       ├── stage4_clause_matching/   # Semantic clause matcher & obligation extractor
+│       ├── stage5_logic_evaluation/  # Explainable decision engine
+│       └── stage6_json_output/       # Schema validator & JSON response formatter
+├── document_processing/           # PDF, DOCX, EML, and universal policy processors
+├── query_parsing/                 # Rule-based & Gemini claim query parsers
+├── semantic_search/               # Policy clause semantic retriever
+├── decision_engine/               # Rule-based & Gemini insurance claim evaluators
+└── insurance_claim_processor.py   # High-level InsuranceClaimProcessor facade
 ```
 
-### **📊 Data & Specs**
-```
-.kiro/specs/                       # Feature specifications
-data/                              # Document storage and embeddings
-```
+### Evaluation Harness & Data
 
-## 🎯 **Your Deployed Application**
-
-**Webhook URL:** `https://parsely-ai-production-f2ad.up.railway.app/hackrx/run`
-
-**Status:** ✅ **READY FOR PRODUCTION**
-
-**Supported Formats:** PDF, DOCX, Email (.eml)
-
-## 🧪 **How to Test**
-
-1. **Web Interface:** Open `web_interface.html` or `index.html`
-2. **API Docs:** https://parsely-ai-production-f2ad.up.railway.app/docs
-3. **Validation:** `python validate_hackathon_requirements.py`
-4. **Simple Test:** `python test_api_simple.py`
-
-## 🔧 **Development Commands**
-
-```bash
-# Start local server
-python start_hackathon_api.py
-
-# Update API key
-python update_api_key.py
-
-# Validate API compliance
-python validate_hackathon_requirements.py
-
-# Deploy to Railway
-python deploy.py
+```text
+eval/
+├── eval_set.json                  # 37 labelled questions + verified evidence strings
+├── documents/                     # Plain-text policy extracts used by the eval harness
+├── run_eval.py                    # Reproducible hit-rate benchmark runner
+└── RESULTS.md                     # Recorded evaluation results (89.2% -> 97.3%)
+data/
+├── policies/                      # Local policy PDFs (ignored by git)
+└── vector_db/policy_clauses.json  # Structured insurance policy clause database
 ```
 
-## 🧹 **Cleanup Summary**
+### Web Interfaces & Testing Utilities
 
-**Removed Files & Directories:**
-- ❌ Development test files and temporary implementation docs
-- ❌ Duplicate deployment configs (render.yaml, fly.toml, vercel.json)
-- ❌ Unused modules (old document_processing/, semantic_search/, decision_engine/)
-- ❌ Incomplete implementations (query_parsing/, ui/streamlit_app.py)
-- ❌ Development configuration (.bandit, .flake8, pytest.ini, etc.)
-- ❌ Unused directories (models/, docs/, scripts/, config/, .github/, .vscode/)
-- ❌ Empty directories (data/embeddings/, data/faiss_indexes/)
-- ❌ Legacy files (insurance_claim_processor.py, pyproject.toml)
+```text
+web_interface.html                 # Browser API tester (served at /ui)
+index.html                         # Landing page with URL & file-upload demo (served at /demo)
+test_api_simple.py                 # Smoke test script for live endpoints
+test_deployed_api.py               # Interactive deployed API checker
+validate_hackathon_requirements.py # Comprehensive API compliance validator
+update_api_key.py                  # Helper to update GOOGLE_API_KEY locally and on Railway
+tests/                             # Unit and integration test suites (340+ tests)
+```
 
-**Kept Essential Files:**
-- ✅ Enhanced multi-format API (hackathon_main.py)
-- ✅ Complete 6-stage pipeline architecture
-- ✅ Preprocessing and metadata extraction
-- ✅ Essential testing and validation tools
-- ✅ Deployment configuration (Railway, Docker)
-- ✅ Core documentation and guides
-- ✅ Spec files and task tracking
+### CI/CD & Specifications
 
-**Result:** Ultra-clean, production-ready project with enhanced multi-format document processing! 🎉
+```text
+.github/workflows/ci.yml           # GitHub Actions CI (Python 3.10/3.11, flake8, bandit, pytest)
+.kiro/specs/                       # Architecture, requirements, and task specifications
+```

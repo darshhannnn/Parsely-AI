@@ -141,8 +141,15 @@ def test_stage6_response_formatter():
     enriched = formatter.include_metadata(response, metadata)
     assert enriched.document_info["url"] == "https://example.com/policy.pdf"
 
-    optimized = formatter.optimize_response(enriched)
+    enriched.results[0]["evidence"] = [{"source": "c1", "relevance": 0.9, "snippet": "x" * 250}]
+    optimized = formatter.optimize_response(enriched, max_snippet_chars=50)
     assert optimized.success is True
+    assert len(optimized.results[0]["evidence"][0]["snippet"]) == 50
+    assert optimized.results[0]["evidence"][0]["snippet"].endswith("...")
+
+    # Schema validator rejects malformed results
+    enriched.results = [{"missing_answer": True}]
+    assert formatter.validate_schema(enriched) is False
 
 
 def test_pipeline_orchestrator_end_to_end():
@@ -176,6 +183,11 @@ def test_memory_cache_and_metrics_service():
     cache = MemoryCacheManager()
     cache.set("k1", {"val": 42}, ttl=60)
     assert cache.get("k1") == {"val": 42}
+    cache.set("k_expired", "gone", ttl=1)
+    # Force expiry check without sleeping
+    val, _ = cache._cache["k_expired"]
+    cache._cache["k_expired"] = (val, 0.0)
+    assert cache.get("k_expired") is None
     cache.delete("k1")
     assert cache.get("k1") is None
     cache.set("k2", "v2")

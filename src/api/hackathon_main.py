@@ -2,17 +2,19 @@
 Hackathon API endpoint for LLM-Powered Intelligent Query-Retrieval System
 Implements the required /hackrx/run endpoint with bearer token authentication
 """
+import hmac
+import json
 import os
 import tempfile
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Optional
 
 import requests
-from fastapi import FastAPI, HTTPException, status, Depends
+from fastapi import FastAPI, HTTPException, status, Depends, UploadFile, File, Form
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from dotenv import load_dotenv
@@ -110,7 +112,7 @@ def verify_bearer_token(credentials: HTTPAuthorizationCredentials = Depends(secu
         bool(credentials and credentials.credentials),
         bool(EXPECTED_TOKEN),
     )
-    if credentials.credentials != EXPECTED_TOKEN:
+    if not hmac.compare_digest(credentials.credentials, EXPECTED_TOKEN):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid bearer token",
@@ -241,81 +243,37 @@ def _build_question_context(document_text: str, question: str, max_chars: Option
     context = retriever.retrieve(document_text, question, max_chars)
     return context or _split_text_intelligently(document_text, max_chars)
 
-def process_document_and_questions(document_path: str, document_format: str, questions: List[str]) -> List[str]:
-    """
-    Process multi-format document and answer questions using the enhanced 6-stage pipeline.
-    """
-    try:
-        import google.generativeai as genai
-        
-        # Configure Gemini client
-        if not GOOGLE_API_KEY:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="GOOGLE_API_KEY not configured",
-            )
-        genai.configure(api_key=GOOGLE_API_KEY)
-        model = genai.GenerativeModel(LLM_MODEL)
-        
-        logger.info(f"Starting enhanced 6-stage pipeline for {document_format} document: {document_path}")
-        
-        # Stage 1: Input Documents - Extract text using enhanced extractors
-        logger.info(f"Stage 1: Extracting text from {document_format} document...")
-        document_text = ""
-        metadata = {}
-        
-        try:
-            if document_format == 'pdf':
-                document_text, metadata = extract_pdf_content_enhanced(document_path)
-            elif document_format == 'docx':
-                document_text, metadata = extract_docx_content_enhanced(document_path)
-            elif document_format == 'email':
-                document_text, metadata = extract_email_content_enhanced(document_path)
-            else:
-                # Fallback to basic PDF processing
-                document_text, metadata = extract_pdf_content_basic(document_path)
-                
-        except Exception as e:
-            logger.error(f"Error extracting {document_format} content: {str(e)}")
-            return [f"Unable to process {document_format} document: {str(e)}" for _ in questions]
-        
-        if not document_text.strip():
-            return ["Document appears to be empty or unreadable" for _ in questions]
-        
-        logger.info(f"Extracted {len(document_text)} characters from {document_format} document")
+def _extract_document_by_format(document_path: str, document_format: str) -> tuple[str, dict]:
+    """Dispatch document text extraction based on detected format."""
+    if document_format == 'pdf':
+        return extract_pdf_content_enhanced(document_path)
+    if document_format == 'docx':
+        return extract_docx_content_enhanced(document_path)
+    if document_format == 'email':
+        return extract_email_content_enhanced(document_path)
+    return extract_pdf_content_basic(document_path)
 
-        # Stages 2-6: Process each question with enhanced context
-        max_context_chars = int(os.getenv("MAX_CONTEXT_CHARS", "120000"))
-        document_fits = len(document_text) <= max_context_chars
-        if not document_fits:
-            logger.info(
-                f"Document exceeds context budget ({len(document_text)} > {max_context_chars}); "
-                f"per-question retrieval is enabled"
-            )
 
-        answers = []
-        for question in questions:
-            logger.info(f"Processing question: {question}")
+def _build_question_prompt(
+    question: str,
+    document_context: str,
+    metadata: dict,
+    document_fits: bool,
+) -> str:
+    """Construct the grounded extraction prompt for a single question."""
+    context_lines = []
+    if metadata.get('sections'):
+        section_names = ', '.join(list(metadata['sections'].keys())[:20])
+        context_lines.append(f"Document has {len(metadata['sections'])} sections: {section_names}")
+    if metadata.get('document_type'):
+        context_lines.append(f"Document type: {metadata['document_type']}")
+    if metadata.get('word_count'):
+        context_lines.append(f"Word count: {metadata['word_count']}")
+    if not document_fits:
+        context_lines.append("Note: only the excerpts most relevant to the question are included below.")
+    context_info = ("\n".join(context_lines) + "\n") if context_lines else ""
 
-            try:
-                # Per-question context: the whole document when it fits the
-                # model's context window, otherwise the most relevant chunks
-                document_context = _build_question_context(
-                    document_text, question, max_context_chars
-                )
-
-                # Enhanced approach: Use document structure and metadata
-                context_info = ""
-                if metadata.get('sections'):
-                    context_info += f"Document has {len(metadata['sections'])} sections: {', '.join(list(metadata['sections'].keys())[:20])}\n"
-                if metadata.get('document_type'):
-                    context_info += f"Document type: {metadata['document_type']}\n"
-                if metadata.get('word_count'):
-                    context_info += f"Word count: {metadata['word_count']}\n"
-                if not document_fits:
-                    context_info += "Note: only the excerpts most relevant to the question are included below.\n"
-
-                prompt = f"""
+    return f"""
 You are an expert document analyst. Answer the question using ONLY the provided document content.
 
 Document Information:
@@ -328,35 +286,71 @@ Question: {question}
 
 Instructions:
 1. Base your answer strictly on the document content provided above.
-2. Extract exact figures wherever they exist: amounts, percentages, time periods, limits, and waiting periods. Quote them precisely as written.
+2. Extract exact figures wherever they exist: amounts, percentages, time periods, limits, and waiting periods.
+   Quote them precisely as written.
 3. Cite the specific section, clause number, or heading the answer comes from.
 4. If several clauses are relevant, synthesize them and mention each one.
-5. If the information genuinely does not appear in the document, state exactly: "Based on the provided document content, this information is not available." Do not guess.
+5. If the information genuinely does not appear in the document, state exactly:
+   "Based on the provided document content, this information is not available." Do not guess.
 6. Be precise, factual and professional.
 
 Answer:"""
 
-                response = model.generate_content(
-                    prompt,
-                    generation_config={"temperature": 0.1},
-                )
-                answer = response.text.strip()
 
-                # Ensure reasonable length
+def process_document_and_questions(document_path: str, document_format: str, questions: List[str]) -> List[str]:
+    """Process multi-format document and answer questions using the enhanced 6-stage pipeline."""
+    try:
+        import google.generativeai as genai
+
+        if not GOOGLE_API_KEY:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="GOOGLE_API_KEY not configured",
+            )
+        genai.configure(api_key=GOOGLE_API_KEY)
+        model = genai.GenerativeModel(LLM_MODEL)
+
+        logger.info(f"Starting enhanced 6-stage pipeline for {document_format} document: {document_path}")
+        logger.info(f"Stage 1: Extracting text from {document_format} document...")
+
+        try:
+            document_text, metadata = _extract_document_by_format(document_path, document_format)
+        except Exception as e:
+            logger.error(f"Error extracting {document_format} content: {str(e)}")
+            return [f"Unable to process {document_format} document: {str(e)}" for _ in questions]
+
+        if not document_text.strip():
+            return ["Document appears to be empty or unreadable" for _ in questions]
+
+        logger.info(f"Extracted {len(document_text)} characters from {document_format} document")
+
+        max_context_chars = int(os.getenv("MAX_CONTEXT_CHARS", "120000"))
+        document_fits = len(document_text) <= max_context_chars
+        if not document_fits:
+            logger.info(
+                f"Document exceeds context budget ({len(document_text)} > {max_context_chars}); "
+                "per-question retrieval is enabled"
+            )
+
+        answers = []
+        for question in questions:
+            logger.info(f"Processing question: {question}")
+            try:
+                document_context = _build_question_context(document_text, question, max_context_chars)
+                prompt = _build_question_prompt(question, document_context, metadata, document_fits)
+                response = model.generate_content(prompt, generation_config={"temperature": 0.1})
+                answer = response.text.strip()
                 if len(answer) > 2000:
                     answer = answer[:1997] + "..."
-
                 answers.append(answer)
-
             except Exception as e:
                 logger.error(f"Error processing question '{question}': {str(e)}")
                 answers.append(f"Unable to process question due to error: {str(e)}")
-        
+
         logger.info(f"Successfully processed {len(questions)} questions")
         return answers
-        
+
     except HTTPException:
-        # Re-raise HTTP exceptions as-is
         raise
     except Exception as e:
         logger.error(f"Error in document processing pipeline: {str(e)}")
@@ -602,6 +596,88 @@ async def hackrx_run(
             detail=f"Internal server error: {str(e)}"
         )
 
+def _parse_upload_questions(questions_raw: str) -> List[str]:
+    """Parse questions submitted as a JSON array or newline-separated text."""
+    text = (questions_raw or "").strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="At least one non-empty question is required",
+        )
+    parsed: List[str]
+    if text.startswith("["):
+        try:
+            loaded = json.loads(text)
+            if not isinstance(loaded, list):
+                raise ValueError("Expected JSON array")
+            parsed = [str(q).strip() for q in loaded if str(q).strip()]
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid questions JSON array: {e}",
+            )
+    else:
+        parsed = [line.strip() for line in text.splitlines() if line.strip()]
+
+    if not parsed or len(parsed) > 10:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Provide between 1 and 10 non-empty questions",
+        )
+    for q in parsed:
+        if len(q) > 500:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Question too long (max 500 characters)",
+            )
+    return parsed
+
+
+@app.post(
+    "/hackrx/upload",
+    response_model=HackathonResponse,
+    summary="Upload a local document and answer questions",
+    responses={
+        200: {"description": "Successfully processed uploaded document"},
+        400: {"description": "Empty or oversized upload"},
+        401: {"description": "Invalid or missing authentication token"},
+        422: {"description": "Invalid questions input"},
+    },
+)
+async def hackrx_upload(
+    file: UploadFile = File(..., description="PDF, DOCX, or EML document file"),
+    questions: str = Form(..., description="JSON array or newline-separated list of questions"),
+    token: str = Depends(verify_bearer_token),
+) -> HackathonResponse:
+    """Process an uploaded PDF, DOCX, or EML document directly and answer questions."""
+    parsed_questions = _parse_upload_questions(questions)
+    max_bytes = int(os.getenv("MAX_DOCUMENT_SIZE_MB", "50")) * 1024 * 1024
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")
+    if len(content) > max_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds size limit")
+
+    filename = file.filename or "document.pdf"
+    content_type = (file.content_type or "").lower()
+    document_format = detect_document_format(content, filename, content_type)
+    suffix_map = {"pdf": ".pdf", "docx": ".docx", "email": ".eml"}
+    suffix = suffix_map.get(document_format, ".pdf")
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+        temp_file.write(content)
+        temp_path = temp_file.name
+
+    try:
+        answers = process_document_and_questions(temp_path, document_format, parsed_questions)
+        return HackathonResponse(answers=answers)
+    finally:
+        try:
+            os.unlink(temp_path)
+        except Exception as e:
+            logger.warning(f"Failed to clean up uploaded temporary file {temp_path}: {e}")
+
+
 @app.get("/health", summary="Health check endpoint")
 def health():
     """Health check endpoint for the hackathon API"""
@@ -609,18 +685,19 @@ def health():
         "status": "ok",
         "service": "LLM Document Processing - Hackathon API",
         "version": "1.0",
-        "endpoints": ["/hackrx/run", "/health"],
+        "endpoints": ["/hackrx/run", "/hackrx/upload", "/health", "/ui", "/demo"],
         "authentication": "Bearer token required",
         "supported_formats": ["PDF", "DOCX", "Email (.eml)"],
         "pipeline_stages": [
             "Input Documents",
-            "LLM Parser", 
+            "LLM Parser",
             "Embedding Search",
             "Clause Matching",
             "Logic Evaluation",
             "JSON Output"
         ]
     }
+
 
 @app.get("/", summary="API Information")
 def root():
@@ -630,13 +707,18 @@ def root():
         "version": "1.0",
         "description": "Intelligent multi-format document query processing with blob URL support",
         "main_endpoint": "/hackrx/run",
+        "upload_endpoint": "/hackrx/upload",
         "documentation": "/docs",
         "web_interface": "/ui",
+        "demo_interface": "/demo",
         "health_check": "/health"
     }
 
-# Path to the browser-based testing interface shipped with the project
-WEB_INTERFACE_PATH = Path(__file__).resolve().parent.parent.parent / "web_interface.html"
+
+# Paths to the browser-based interfaces shipped with the project
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+WEB_INTERFACE_PATH = PROJECT_ROOT / "web_interface.html"
+INDEX_INTERFACE_PATH = PROJECT_ROOT / "index.html"
 
 
 @app.get("/ui", summary="Web testing interface", include_in_schema=True)
@@ -647,6 +729,17 @@ def web_interface():
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
         detail="web_interface.html not found next to the project root"
+    )
+
+
+@app.get("/demo", summary="Full landing and file-upload demo UI", include_in_schema=True)
+def demo_interface():
+    """Serve the full landing page and interactive demo interface"""
+    if INDEX_INTERFACE_PATH.exists():
+        return FileResponse(INDEX_INTERFACE_PATH)
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="index.html not found next to the project root"
     )
 
 if __name__ == "__main__":

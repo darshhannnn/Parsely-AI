@@ -156,13 +156,17 @@
             <div class="section">
                 <h3>📋 API Information</h3>
                 <div class="api-info">
-                    <strong>Base URL:</strong> https://parsely-ai-production-f2ad.up.railway.app<br>
-                    <strong>Webhook:</strong> https://parsely-ai-production-f2ad.up.railway.app/hackrx/run<br>
+                    <strong>Base URL:</strong> <span id="displayApiBase"></span><br>
+                    <strong>Webhook:</strong> <span id="displayWebhook"></span><br>
                     <strong>Method:</strong> POST<br>
                     <strong>Auth:</strong> Bearer Token Required
                 </div>
+                <div class="form-group">
+                    <label for="bearerToken">Bearer Token (HACKATHON_API_TOKEN):</label>
+                    <input type="password" id="bearerToken" placeholder="Enter your HACKATHON_API_TOKEN" autocomplete="off">
+                </div>
                 <button class="btn" onclick="checkApiStatus()">🔄 Check API Status</button>
-                <button class="btn" onclick="window.open('https://parsely-ai-production-f2ad.up.railway.app/docs', '_blank')">📚 View API Docs</button>
+                <button class="btn" onclick="window.open(API_BASE + '/docs', '_blank')">📚 View API Docs</button>
             </div>
 
             <!-- PDF Testing Interface -->
@@ -231,11 +235,33 @@ What are the key points mentioned?</textarea>
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:8000';
-        const BEARER_TOKEN = '8e6a11e26a0e51d768ce7fb55743017cb25ee7c6891e15c4ab2f1bf971bf9d63';
+        const API_BASE = (window.location.origin && window.location.origin.startsWith('http'))
+            ? window.location.origin
+            : 'http://localhost:8000';
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        function getBearerToken() {
+            const input = document.getElementById('bearerToken');
+            const token = input ? input.value.trim() : '';
+            if (token) {
+                sessionStorage.setItem('parsely_bearer_token', token);
+            }
+            return token;
+        }
 
         // Check API status on page load
         window.onload = function() {
+            document.getElementById('displayApiBase').textContent = API_BASE;
+            document.getElementById('displayWebhook').textContent = `${API_BASE}/hackrx/run`;
+            const saved = sessionStorage.getItem('parsely_bearer_token');
+            if (saved) {
+                document.getElementById('bearerToken').value = saved;
+            }
             checkApiStatus();
         };
 
@@ -246,42 +272,51 @@ What are the key points mentioned?</textarea>
         async function checkApiStatus() {
             const statusDiv = document.getElementById('apiStatus');
             statusDiv.innerHTML = '<span class="status-indicator status-offline"></span><span>Checking...</span>';
-            
+
             try {
                 const response = await fetch(`${API_BASE}/health`);
                 const data = await response.json();
-                
+
                 if (response.ok) {
+                    const serviceName = escapeHtml(data.service || 'Parsely AI API');
+                    const version = escapeHtml(data.version || 'N/A');
+                    const stages = data.pipeline_stages ? data.pipeline_stages.length : (data.stages ? data.stages.length : 'N/A');
                     statusDiv.innerHTML = `
                         <span class="status-indicator status-online"></span>
-                        <span>API Online - ${data.service}</span>
+                        <span>API Online - ${serviceName}</span>
                     `;
                     showResult('success', 'API Status Check', `
                         <strong>✅ API is online and ready!</strong><br>
-                        Service: ${data.service}<br>
-                        Version: ${data.version}<br>
-                        Pipeline Stages: ${data.pipeline_stages ? data.pipeline_stages.length : 'N/A'}
+                        Service: ${serviceName}<br>
+                        Version: ${version}<br>
+                        Pipeline Stages: ${escapeHtml(stages)}
                     `);
                 } else {
                     throw new Error(`HTTP ${response.status}`);
                 }
             } catch (error) {
                 statusDiv.innerHTML = '<span class="status-indicator status-offline"></span><span>API Offline</span>';
-                showResult('error', 'API Status Check', `❌ API is not responding: ${error.message}`);
+                showResult('error', 'API Status Check', `❌ API is not responding: ${escapeHtml(error.message)}`);
             }
         }
 
         async function testPdfProcessing() {
             const pdfUrl = document.getElementById('pdfUrl').value.trim();
             const questionsText = document.getElementById('questions').value.trim();
-            
+            const bearerToken = getBearerToken();
+
+            if (!bearerToken) {
+                showResult('error', 'Authentication Required', '❌ Please enter your Bearer Token (HACKATHON_API_TOKEN) first');
+                return;
+            }
+
             if (!pdfUrl || !questionsText) {
                 showResult('error', 'Validation Error', '❌ Please provide both PDF URL and questions');
                 return;
             }
 
             const questions = questionsText.split('\n').filter(q => q.trim()).map(q => q.trim());
-            
+
             if (questions.length === 0) {
                 showResult('error', 'Validation Error', '❌ Please provide at least one question');
                 return;
@@ -289,7 +324,7 @@ What are the key points mentioned?</textarea>
 
             // Show loading
             document.getElementById('loadingIndicator').style.display = 'block';
-            
+
             const payload = {
                 documents: pdfUrl,
                 questions: questions
@@ -300,7 +335,7 @@ What are the key points mentioned?</textarea>
                 const response = await fetch(`${API_BASE}/hackrx/run`, {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${BEARER_TOKEN}`,
+                        'Authorization': `Bearer ${bearerToken}`,
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(payload)
@@ -326,8 +361,8 @@ What are the key points mentioned?</textarea>
                         data.answers.forEach((answer, index) => {
                             resultHtml += `
                                 <div style="margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 5px;">
-                                    <strong>Q${index + 1}:</strong> ${questions[index]}<br>
-                                    <strong>A${index + 1}:</strong> ${answer}
+                                    <strong>Q${index + 1}:</strong> ${escapeHtml(questions[index])}<br>
+                                    <strong>A${index + 1}:</strong> ${escapeHtml(answer)}
                                 </div>
                             `;
                         });
@@ -337,12 +372,12 @@ What are the key points mentioned?</textarea>
                 } else {
                     showResult('error', 'Processing Error', `
                         ❌ Processing failed (HTTP ${response.status})<br>
-                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                        <pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>
                     `);
                 }
             } catch (error) {
                 document.getElementById('loadingIndicator').style.display = 'none';
-                showResult('error', 'Network Error', `❌ Request failed: ${error.message}`);
+                showResult('error', 'Network Error', `❌ Request failed: ${escapeHtml(error.message)}`);
             }
         }
 

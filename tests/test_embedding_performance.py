@@ -40,23 +40,25 @@ class TestEmbeddingPerformance:
             if isinstance(texts, str):
                 texts = [texts]
             
-            # Simulate processing time based on batch size
+            # Simulate processing time based on batch size: fixed model-call overhead
+            # plus sub-linear per-item compute so larger batches amortize overhead reliably
             batch_size = len(texts)
-            base_time = 0.001  # Base time per text
-            batch_efficiency = min(batch_size / 32, 1.0)  # Efficiency improves with batch size
-            processing_time = base_time * batch_size * (1.0 - batch_efficiency * 0.5)
+            fixed_overhead = 0.01
+            per_item_time = 0.001
+            batch_efficiency = min(batch_size / 32, 1.0)
+            processing_time = fixed_overhead + per_item_time * batch_size * (1.0 - batch_efficiency * 0.5)
             time.sleep(processing_time)
-            
+
             # Generate consistent embeddings
             embeddings = []
             for text in texts:
                 # Create deterministic embedding based on text hash
                 embedding = np.random.RandomState(hash(text) % 2**32).random(384).astype(np.float32)
                 embeddings.append(embedding)
-            
+
             if len(embeddings) == 1:
-                return torch.tensor(embeddings[0])
-            return torch.tensor(embeddings)
+                return torch.from_numpy(embeddings[0])
+            return torch.from_numpy(np.asarray(embeddings))
         
         mock_model.encode = mock_encode
         return mock_model

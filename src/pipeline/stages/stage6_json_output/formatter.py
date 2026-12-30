@@ -62,11 +62,35 @@ class ResponseFormatter(IResponseFormatter):
         return response
 
     def validate_schema(self, response: JSONResponse) -> bool:
-        """Validate response against JSON schema"""
-        # In a real implementation, this would use jsonschema
+        """Validate response structure against expected output schema."""
+        if not isinstance(response, JSONResponse):
+            return False
+        if not isinstance(response.success, bool):
+            return False
+        if not response.processing_id or not isinstance(response.processing_id, str):
+            return False
+        if not isinstance(response.results, list):
+            return False
+        if response.success:
+            for item in response.results:
+                if not isinstance(item, dict):
+                    return False
+                if "query" not in item or "answer" not in item:
+                    return False
         return True
 
-    def optimize_response(self, response: JSONResponse) -> JSONResponse:
-        """Optimize response for size and readability"""
-        # For example, truncating long fields or removing internal metadata
+    def optimize_response(self, response: JSONResponse, max_snippet_chars: int = 200) -> JSONResponse:
+        """Optimize response size by trimming overly long evidence snippets and empty fields."""
+        for item in response.results:
+            if not isinstance(item, dict):
+                continue
+            evidence_list = item.get("evidence")
+            if isinstance(evidence_list, list):
+                for ev in evidence_list:
+                    if isinstance(ev, dict) and isinstance(ev.get("snippet"), str):
+                        snippet = ev["snippet"].strip()
+                        if len(snippet) > max_snippet_chars:
+                            ev["snippet"] = snippet[: max_snippet_chars - 3] + "..."
+                        else:
+                            ev["snippet"] = snippet
         return response

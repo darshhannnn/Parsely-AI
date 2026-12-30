@@ -1,58 +1,75 @@
-# 🚀 Quick Start - Hackathon Webhook Setup
+# Quick Start - Parsely AI API & Webhook Setup
 
-## Step-by-Step Instructions
+## 1. Install Dependencies
 
-### 1. **Start Your API Server**
 ```bash
-python start_hackathon_server.py
+pip install -r requirements.txt
 ```
 
-You should see:
-```
-🌿 Parsely AI - Hackathon Server Startup
-🚀 Starting Parsely AI Hackathon API Server...
-✅ Server is running successfully!
-📋 Server Info:
-   Health Check: http://localhost:8001/health
-   API Docs: http://localhost:8001/docs
-   Main Endpoint: http://localhost:8001/hackrx/run
+## 2. Configure Environment Variables
 
-🌐 Now run ngrok in another terminal:
-   ngrok http 8001
-```
+Copy the example environment file and set your keys:
 
-### 2. **Install & Setup Ngrok**
-- Download from [ngrok.com](https://ngrok.com)
-- Create free account and get auth token
-- Run: `ngrok config add-authtoken YOUR_TOKEN`
-
-### 3. **Start Ngrok Tunnel**
-In a **new terminal window**:
 ```bash
-ngrok http 8001
+cp .env.example .env
 ```
 
-You'll see output like:
-```
-Forwarding  https://abc123-def456.ngrok-free.app -> http://localhost:8001
+Edit `.env`:
+
+```env
+GOOGLE_API_KEY=your_gemini_api_key_here
+HACKATHON_API_TOKEN=your_secure_hackathon_token_here
+LLM_MODEL=gemini-2.0-flash
 ```
 
-### 4. **Your Hackathon Webhook URL**
-```
-https://abc123-def456.ngrok-free.app/hackrx/run
-```
+## 3. Start the API Server
 
-## 🧪 **Test Your Setup**
+**Option A — Unified API (recommended, includes `/hackrx/run`, `/hackrx/upload`, `/process`, `/process_claim`, `/ui`, `/demo`):**
 
-### Quick Health Check
 ```bash
-curl https://your-ngrok-url.ngrok-free.app/health
+uvicorn src.api.main:app --host 0.0.0.0 --port 8000
 ```
 
-### API Test
+**Option B — Dedicated Hackathon Webhook Server:**
+
 ```bash
-curl -X POST "https://your-ngrok-url.ngrok-free.app/hackrx/run" \
-  -H "Authorization: Bearer hackrx_2024_parsely_ai_token" \
+python start_hackathon_api.py
+# or
+python main.py
+```
+
+Available local URLs:
+- Health Check: `http://localhost:8000/health`
+- Swagger API Docs: `http://localhost:8000/docs`
+- Web Testing UI: `http://localhost:8000/ui`
+- Landing & File Upload Demo UI: `http://localhost:8000/demo`
+- Main Webhook Endpoint: `POST http://localhost:8000/hackrx/run`
+
+## 4. Expose Locally via Ngrok (Optional)
+
+```bash
+ngrok http 8000
+```
+
+Your public webhook URL will be:
+
+```text
+https://<your-ngrok-domain>/hackrx/run
+```
+
+## 5. Test Your Setup
+
+### Health Check
+
+```bash
+curl http://localhost:8000/health
+```
+
+### Webhook Request
+
+```bash
+curl -X POST "http://localhost:8000/hackrx/run" \
+  -H "Authorization: Bearer $HACKATHON_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "documents": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
@@ -60,33 +77,15 @@ curl -X POST "https://your-ngrok-url.ngrok-free.app/hackrx/run" \
   }'
 ```
 
-## 📋 **Hackathon Submission**
+### Automated Validation
 
-**Project:** Parsely AI - LLM Document Processing  
-**Webhook URL:** `https://your-ngrok-url.ngrok-free.app/hackrx/run`  
-**Method:** POST  
-**Authentication:** Bearer Token (`hackrx_2024_parsely_ai_token`)  
-**Status:** ✅ Ready for submission!  
+```bash
+API_BASE_URL=http://localhost:8000 python validate_hackathon_requirements.py
+```
 
-## 🔧 **Troubleshooting**
+### Run Test Suite & Retrieval Benchmark
 
-### Server Won't Start
-- Check if port 8001 is free
-- Make sure GOOGLE_API_KEY is set in .env file
-
-### Ngrok Issues
-- Make sure you authenticated with your token
-- Try different port if 8001 is busy
-
-### API Errors
-- Check server logs in the first terminal
-- Verify GOOGLE_API_KEY is valid
-
-## 🎯 **You're Ready!**
-
-Once both terminals are running:
-1. ✅ API Server on localhost:8001
-2. ✅ Ngrok tunnel providing public URL
-3. ✅ Webhook URL ready for hackathon submission
-
-**Copy your ngrok URL and submit it to the hackathon!** 🚀
+```bash
+python -m pytest tests --ignore=tests/integration
+python eval/run_eval.py
+```

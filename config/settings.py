@@ -4,7 +4,7 @@ from pathlib import Path
 
 # Base paths
 BASE_DIR = Path(__file__).parent.parent
-DOCUMENTS_DIR = BASE_DIR / "Doc"
+DOCUMENTS_DIR = BASE_DIR / "data" / "policies"
 MODELS_DIR = BASE_DIR / "models"
 SAMPLE_DOCS_DIR = BASE_DIR / "data" / "sample_docs"
 VECTOR_DB_DIR = BASE_DIR / "data" / "vector_db"

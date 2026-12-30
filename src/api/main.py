@@ -4,13 +4,22 @@ import os
 import logging
 from typing import List, Dict, Any, Optional
 
-from fastapi import FastAPI, HTTPException, status, Query
+from fastapi import FastAPI, HTTPException, status, Query, Depends, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from ..pipeline.pipeline_orchestrator import DocumentProcessingPipeline
 from ..pipeline.core.models import JSONResponse as PipelineResponse
 from ..insurance_claim_processor import InsuranceClaimProcessor
+from .hackathon_main import (
+    HackathonRequest,
+    HackathonResponse,
+    verify_bearer_token,
+    hackrx_run as _hackrx_run,
+    hackrx_upload as _hackrx_upload,
+    web_interface as _web_interface,
+    demo_interface as _demo_interface,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +98,42 @@ def root():
         "version": "2.0.0",
         "docs": "/docs",
         "health": "/health",
+        "webhook": "/hackrx/run",
+        "upload": "/hackrx/upload",
+        "web_interface": "/ui",
+        "demo_interface": "/demo",
     }
+
+
+@app.post("/hackrx/run", response_model=HackathonResponse, tags=["Hackathon Webhook"])
+async def hackrx_run(
+    request: HackathonRequest,
+    token: str = Depends(verify_bearer_token),
+) -> HackathonResponse:
+    """Process a multi-format document from URL and answer questions (bearer-token protected)."""
+    return await _hackrx_run(request=request, token=token)
+
+
+@app.post("/hackrx/upload", response_model=HackathonResponse, tags=["Hackathon Webhook"])
+async def hackrx_upload(
+    file: UploadFile = File(..., description="PDF, DOCX, or EML document file"),
+    questions: str = Form(..., description="JSON array or newline-separated list of questions"),
+    token: str = Depends(verify_bearer_token),
+) -> HackathonResponse:
+    """Upload a local PDF, DOCX, or EML document and answer questions (bearer-token protected)."""
+    return await _hackrx_upload(file=file, questions=questions, token=token)
+
+
+@app.get("/ui", tags=["Web Interface"])
+def web_interface():
+    """Serve the browser-based API testing interface."""
+    return _web_interface()
+
+
+@app.get("/demo", tags=["Web Interface"])
+def demo_interface():
+    """Serve the full landing page and interactive demo interface."""
+    return _demo_interface()
 
 
 @app.get("/health", tags=["General"])

@@ -11,9 +11,9 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
-# Configuration
-BASE_URL = "https://parsely-ai-production-f2ad.up.railway.app"
-BEARER_TOKEN = os.getenv("HACKATHON_API_TOKEN", "8e6a11e26a0e51d768ce7fb55743017cb25ee7c6891e15c4ab2f1bf971bf9d63")
+# Configuration (read from environment; never hardcode production secrets)
+BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
+BEARER_TOKEN = os.getenv("HACKATHON_API_TOKEN", "")
 
 def print_section(title):
     """Print a formatted section header"""
