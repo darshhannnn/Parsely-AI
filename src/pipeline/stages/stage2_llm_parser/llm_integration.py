@@ -13,7 +13,13 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 
 from ...core.logging_utils import get_pipeline_logger
-from ...core.utils import timing_decorator, retry_decorator, RateLimiter, CircuitBreaker
+from ...core.utils import (
+    timing_decorator,
+    retry_decorator,
+    RateLimiter,
+    CircuitBreaker,
+    CircuitBreakerOpenError,
+)
 from ...core.exceptions import LLMProcessingError, LLMAPIError, LLMRateLimitError, LLMTimeoutError
 
 
@@ -164,7 +170,7 @@ class GoogleGeminiProvider(ILLMProvider):
     
     @timing_decorator
     @retry_decorator(max_retries=3, delay=1.0, backoff=2.0,
-                     no_retry_on=(LLMRateLimitError, LLMAPIError, LLMTimeoutError))
+                     no_retry_on=(LLMRateLimitError, LLMAPIError, LLMTimeoutError, CircuitBreakerOpenError))
     def generate(self, request: LLMRequest) -> LLMResponse:
         """Generate response using Google Gemini"""
         start_time = time.time()
@@ -360,7 +366,7 @@ class OpenAIProvider(ILLMProvider):
     
     @timing_decorator
     @retry_decorator(max_retries=3, delay=1.0, backoff=2.0,
-                     no_retry_on=(LLMRateLimitError, LLMAPIError, LLMTimeoutError))
+                     no_retry_on=(LLMRateLimitError, LLMAPIError, LLMTimeoutError, CircuitBreakerOpenError))
     def generate(self, request: LLMRequest) -> LLMResponse:
         """Generate response using OpenAI GPT"""
         start_time = time.time()

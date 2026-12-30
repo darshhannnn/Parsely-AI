@@ -203,3 +203,33 @@ def test_memory_cache_and_metrics_service():
     metrics.record_stage_duration("stage1", 0.125)
     metrics.record_llm_usage("gemini", "gemini-1.5-flash", "prompt", 100)
     metrics.record_processing_complete("success", "pdf")
+
+
+def test_circuit_breaker_raises_typed_open_error_and_clause_analyzer_fails_fast():
+    from unittest.mock import MagicMock
+    import pytest
+    from src.pipeline.core.utils import CircuitBreaker, CircuitBreakerOpenError
+    from src.pipeline.stages.stage2_llm_parser.clause_identifier import LLMClauseAnalyzer
+
+    breaker = CircuitBreaker(failure_threshold=2, recovery_timeout=60)
+
+    def always_fail():
+        raise RuntimeError("boom")
+
+    for _ in range(2):
+        with pytest.raises(RuntimeError):
+            breaker.call(always_fail)
+
+    with pytest.raises(CircuitBreakerOpenError):
+        breaker.call(always_fail)
+
+    mock_llm = MagicMock()
+    mock_llm.generate.side_effect = RuntimeError("invalid key")
+    analyzer = LLMClauseAnalyzer(mock_llm, max_consecutive_failures=2)
+
+    for _ in range(5):
+        res = analyzer.analyze_clause_content("The insurer shall pay admissible claims within 30 days.")
+        assert res["clause_type"] == "other"
+
+    # Must stop calling the LLM after max_consecutive_failures instead of hammering it
+    assert mock_llm.generate.call_count == 2

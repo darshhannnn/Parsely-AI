@@ -379,23 +379,27 @@ class RateLimiter:
         return max(0.0, self.window_seconds - (time.time() - oldest_request))
 
 
+class CircuitBreakerOpenError(Exception):
+    """Raised when a call is rejected because the circuit breaker is open."""
+
+
 class CircuitBreaker:
     """Circuit breaker pattern implementation"""
-    
+
     def __init__(self, failure_threshold: int = 5, recovery_timeout: int = 60):
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
         self.failure_count = 0
         self.last_failure_time = None
         self.state = "closed"  # closed, open, half-open
-    
+
     def call(self, func, *args, **kwargs):
         """Call function with circuit breaker protection"""
         if self.state == "open":
             if time.time() - self.last_failure_time > self.recovery_timeout:
                 self.state = "half-open"
             else:
-                raise Exception("Circuit breaker is open")
+                raise CircuitBreakerOpenError("Circuit breaker is open")
         
         try:
             result = func(*args, **kwargs)

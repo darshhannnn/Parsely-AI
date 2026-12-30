@@ -62,13 +62,19 @@ class Stage2LLMParser(ILLMParser):
         self.logger.info(f"Starting LLM parsing for document {content.document_id}")
         start_time = time.time()
         start_dt = datetime.now()
-        
-        # Step 1: Analyze document structure
-        structure_info = self.extract_structure(content)
-        
-        # Step 2: Identify clauses
-        clauses = self.identify_clauses(content)
-        
+
+        # Step 1 & 2: Analyze document structure and identify clauses in a single pass
+        text = (content.text_content or "").strip()
+        if text:
+            doc_structure = self.clause_identifier.identify_clauses_and_structure(
+                text, content.document_id or "doc"
+            )
+            structure_info = self._format_structure_info(doc_structure)
+            clauses = self._convert_identified_clauses(doc_structure.clauses)
+        else:
+            structure_info = {"title": None, "sections": [], "metadata": {}}
+            clauses = []
+
         # Step 3: Create semantic chunks
         chunks = self.create_chunks(content)
         
@@ -126,18 +132,11 @@ class Stage2LLMParser(ILLMParser):
         if not text.strip():
             return []
 
-        return self.chunker.chunk_content(text, doc_id, doc_meta)
+        chunks = self.chunker.chunk_content(text, doc_id, doc_meta)
+        return [c for c in chunks if (getattr(c, "content", "") or "").strip()]
 
-    def extract_structure(self, content: ExtractedContent) -> Dict[str, Any]:
-        """Extract document structure (headings, sections, etc.) using LLM and pattern matching"""
-        text = (content.text_content or "").strip()
-        if not text:
-            return {"title": None, "sections": [], "metadata": {}}
-
-        doc_structure = self.clause_identifier.identify_clauses_and_structure(
-            text, content.document_id or "doc"
-        )
-        
+    def _format_structure_info(self, doc_structure: DocumentStructure) -> Dict[str, Any]:
+        """Convert DocumentStructure sections into serializable structure dictionary."""
         sections = []
         for s in doc_structure.sections:
             if isinstance(s, dict):
@@ -161,24 +160,16 @@ class Stage2LLMParser(ILLMParser):
             "metadata": doc_structure.metadata,
         }
 
-    def identify_clauses(self, content: ExtractedContent) -> List[Clause]:
-        """Identify clauses in legal/policy documents"""
-        text = (content.text_content or "").strip()
-        if not text:
-            return []
-
-        doc_structure = self.clause_identifier.identify_clauses_and_structure(
-            text, content.document_id or "doc"
-        )
-        
+    def _convert_identified_clauses(self, identified_clauses: List[IdentifiedClause]) -> List[Clause]:
+        """Convert IdentifiedClause objects into core Clause models."""
         clauses = []
-        for id_clause in doc_structure.clauses:
+        for id_clause in identified_clauses:
             section_name = (
                 id_clause.section_path[0]
                 if id_clause.section_path
                 else (id_clause.title or id_clause.metadata.get("section_title", ""))
             )
-            clause = Clause(
+            clauses.append(Clause(
                 id=id_clause.id,
                 content=id_clause.content,
                 clause_type=id_clause.clause_type.value,
@@ -189,10 +180,30 @@ class Stage2LLMParser(ILLMParser):
                 document_id=id_clause.document_id,
                 page_number=id_clause.metadata.get("page_number"),
                 section=section_name,
-            )
-            clauses.append(clause)
-            
+            ))
         return clauses
+
+    def extract_structure(self, content: ExtractedContent) -> Dict[str, Any]:
+        """Extract document structure (headings, sections, etc.) using LLM and pattern matching"""
+        text = (content.text_content or "").strip()
+        if not text:
+            return {"title": None, "sections": [], "metadata": {}}
+
+        doc_structure = self.clause_identifier.identify_clauses_and_structure(
+            text, content.document_id or "doc"
+        )
+        return self._format_structure_info(doc_structure)
+
+    def identify_clauses(self, content: ExtractedContent) -> List[Clause]:
+        """Identify clauses in legal/policy documents"""
+        text = (content.text_content or "").strip()
+        if not text:
+            return []
+
+        doc_structure = self.clause_identifier.identify_clauses_and_structure(
+            text, content.document_id or "doc"
+        )
+        return self._convert_identified_clauses(doc_structure.clauses)
 
     async def parse_content_async(self, content: ExtractedContent) -> ParsedContent:
         """Asynchronous version of parse_content"""

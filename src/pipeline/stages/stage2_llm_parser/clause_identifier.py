@@ -365,15 +365,19 @@ class LegalPatternMatcher:
 
 class LLMClauseAnalyzer:
     """Analyzer for clauses using Large Language Models"""
-    
-    def __init__(self, llm_manager: LLMManager):
+
+    def __init__(self, llm_manager: LLMManager, max_consecutive_failures: int = 2):
         self.llm_manager = llm_manager
         self.logger = get_pipeline_logger()
-    
+        self.max_consecutive_failures = max_consecutive_failures
+        self._consecutive_failures = 0
+
     @timing_decorator
     def analyze_clause_content(self, clause_text: str, context: str = "") -> Dict[str, Any]:
         """Analyze clause content using LLM"""
-        
+        if self._consecutive_failures >= self.max_consecutive_failures:
+            return self._fallback_analysis(clause_text)
+
         prompt = f"""
         Analyze the following legal/policy clause and extract structured information:
 
@@ -396,7 +400,7 @@ class LLMClauseAnalyzer:
 
         Focus on legal and contractual language. Identify specific obligations, rights, conditions, and key terms.
         """
-        
+
         try:
             request = LLMRequest(
                 prompt=prompt,
@@ -404,19 +408,23 @@ class LLMClauseAnalyzer:
                 max_tokens=500,
                 temperature=0.1
             )
-            
+
             response = self.llm_manager.generate(request)
-            
+            self._consecutive_failures = 0
+
             # Parse JSON response
             analysis = self._parse_llm_response(response.content)
-            
-            self.logger.debug(f"LLM clause analysis completed", 
-                            clause_length=len(clause_text),
-                            clause_type=analysis.get('clause_type', 'unknown'))
-            
+
+            self.logger.debug(
+                "LLM clause analysis completed",
+                clause_length=len(clause_text),
+                clause_type=analysis.get('clause_type', 'unknown'),
+            )
+
             return analysis
-            
+
         except Exception as e:
+            self._consecutive_failures += 1
             self.logger.warning(f"LLM clause analysis failed: {e}")
             return self._fallback_analysis(clause_text)
     
